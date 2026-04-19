@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sprout.local/schemas/sprout-state.v1.json",
+  "title": "SproutDeviceStateV1",
+  "type": "object",
+  "required": ["schema_version", "profile", "uptime_ms", "sensors", "recommendations"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "profile": { "type": "string", "enum": ["sprout", "desk_lamp"] },
+    "device_id": { "type": "string" },
+    "uptime_ms": { "type": "integer", "minimum": 0 },
+    "sensors": {
+      "type": "object",
+      "properties": {
+        "soil_moisture_percent": { "type": ["number", "null"] },
+        "soil_raw": { "type": ["integer", "null"] },
+        "lux": { "type": ["number", "null"] },
+        "temperature_c": { "type": ["number", "null"] },
+        "humidity_percent": { "type": ["number", "null"] },
+        "sensor_faults": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "targets": {
+      "type": "object",
+      "properties": {
+        "soil_moisture_percent_min": { "type": "number" },
+        "lux_daily_goal": { "type": "number" },
+        "lux_weekly_avg": { "type": "number" },
+        "lux_weekly_percent_of_goal": { "type": "number" }
+      }
+    },
+    "actuators": {
+      "type": "object",
+      "properties": {
+        "pump_enabled": { "type": "boolean" },
+        "relay_on": { "type": "boolean" },
+        "last_water_started_ms": { "type": ["integer", "null"] },
+        "last_water_duration_ms": { "type": ["integer", "null"] },
+        "last_water_reason": { "type": ["string", "null"] },
+        "water_events_today": { "type": "integer" },
+        "governor": { "type": "object" }
+      }
+    },
+    "mood": {
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["auto", "override"] },
+        "label": { "type": "string", "enum": ["happy", "thirsty", "stressed"] },
+        "override_until_ms": { "type": ["integer", "null"] }
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "message"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "type": "string", "enum": ["info", "warn", "critical"] },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "state_summary": { "type": "string" },
+    "transport": {
+      "type": "string",
+      "description": "Present on device-to-server pushes only.",
+      "enum": ["device_to_server"]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# Firmware / PlatformIO
+firmware/.pio/
+firmware/.vscode/.browse.c_cpp.db*
+firmware/src/secrets.h
+
+# Node
+bridge/node_modules/
+bridge/dist/
+*.log
+
+# OS / editor
+.DS_Store
+.idea/
+*.swp
+
+# Env files (bridge secrets)
+.env
+.env.local
+bridge/.env
+bridge/devices.json

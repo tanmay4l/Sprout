@@ -1,0 +1,2 @@
+
+export const DEVICE_HTTP_TIMEOUT_MS = 12_000;

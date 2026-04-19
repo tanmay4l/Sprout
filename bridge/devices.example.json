@@ -1,0 +1,13 @@
+{
+  "default_device": "sprout",
+  "devices": {
+    "sprout": {
+      "baseUrl": "http://192.168.1.50",
+      "token": "same-bearer-as-firmware-secrets.h"
+    },
+    "desk_lamp": {
+      "baseUrl": "http://192.168.1.51",
+      "token": "lamp-bearer-token"
+    }
+  }
+}

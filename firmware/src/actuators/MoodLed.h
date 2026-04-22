@@ -24,5 +24,7 @@ class MoodLed {
   Adafruit_NeoPixel *pixels_ = nullptr;
   MoodLabel auto_mood_ = MoodLabel::Happy;
   MoodLabel override_mood_ = MoodLabel::Happy;
+  MoodLabel last_rendered_ = MoodLabel::Happy;
+  bool rendered_once_ = false;
   uint32_t override_until_ms_ = 0;
 };

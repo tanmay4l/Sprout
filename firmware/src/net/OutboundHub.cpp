@@ -18,11 +18,16 @@
 #include "DeviceStateJson.h"
 
 static uint32_t s_last_post_ms = 0;
+static uint32_t s_retry_after_ms = 0;
 static SemaphoreHandle_t s_mtx = nullptr;
 static volatile bool s_outbound_busy = false;
 static String s_payload;
 static TaskHandle_t s_worker = nullptr;
 static bool s_inited = false;
+
+static bool timeReached(uint32_t now_ms, uint32_t target_ms) {
+  return static_cast<int32_t>(now_ms - target_ms) >= 0;
+}
 
 static void configureTlsClient(WiFiClientSecure &client) {
 #if SPROUT_OUTBOUND_TLS_INSECURE
@@ -88,13 +93,19 @@ static void outboundWorker(void * /*param*/) {
     }
 
     const uint32_t done_ms = millis();
+    const bool ok = code >= 200 && code < 300;
     if (s_mtx != nullptr && xSemaphoreTake(s_mtx, pdMS_TO_TICKS(1000)) == pdTRUE) {
       s_outbound_busy = false;
-      s_last_post_ms = done_ms;
+      if (ok) {
+        s_last_post_ms = done_ms;
+        s_retry_after_ms = 0;
+      } else {
+        s_retry_after_ms = done_ms + 5000UL;
+      }
       xSemaphoreGive(s_mtx);
     }
 
-    if (code < 200 || code >= 300) {
+    if (!ok) {
       Serial.printf("[outbound] POST failed code=%d\n", code);
     }
   }
@@ -131,9 +142,17 @@ void sproutOutboundTick(AppContext *ctx, uint32_t now_ms) {
 
   const uint32_t interval =
       SPROUT_OUTBOUND_INTERVAL_MS ? SPROUT_OUTBOUND_INTERVAL_MS : 60000UL;
-  if (s_last_post_ms != 0 && (now_ms - s_last_post_ms) < interval) return;
-
-  if (s_outbound_busy) return;
+  uint32_t last_post_ms = 0;
+  uint32_t retry_after_ms = 0;
+  bool busy = false;
+  if (xSemaphoreTake(s_mtx, pdMS_TO_TICKS(50)) != pdTRUE) return;
+  last_post_ms = s_last_post_ms;
+  retry_after_ms = s_retry_after_ms;
+  busy = s_outbound_busy;
+  xSemaphoreGive(s_mtx);
+  if (busy) return;
+  if (retry_after_ms != 0 && !timeReached(now_ms, retry_after_ms)) return;
+  if (last_post_ms != 0 && (now_ms - last_post_ms) < interval) return;
 
   JsonDocument doc(8192);
   sproutFillStateJson(ctx, doc);
@@ -149,6 +168,7 @@ void sproutOutboundTick(AppContext *ctx, uint32_t now_ms) {
     return;
   }
   s_outbound_busy = true;
+  s_retry_after_ms = 0;
   s_payload = body;
   xSemaphoreGive(s_mtx);
 

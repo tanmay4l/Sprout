@@ -67,9 +67,18 @@ void HttpApi::sendCorsHeaders_() {
 bool HttpApi::ensureBearer_() {
   sendCorsHeaders_();
   if (bearer_.length() == 0) return true;
-  const String want = String("Bearer ") + bearer_;
   const String got = server_.header("Authorization");
-  if (!got.equalsIgnoreCase(want)) {
+  if (got.length() < 8) {
+    server_.send(401, "application/json", "{\"error\":\"unauthorized\"}");
+    return false;
+  }
+  const String scheme = got.substring(0, 7);
+  if (!scheme.equalsIgnoreCase("Bearer ")) {
+    server_.send(401, "application/json", "{\"error\":\"unauthorized\"}");
+    return false;
+  }
+  const String token = got.substring(7);
+  if (token != bearer_) {
     server_.send(401, "application/json", "{\"error\":\"unauthorized\"}");
     return false;
   }

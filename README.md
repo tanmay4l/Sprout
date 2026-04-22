@@ -3,6 +3,35 @@
 Houseplant stack: **ESP32** (sensors + pump + NeoPixel) exposes a **LAN HTTP API**; a **Node MCP bridge** talks to it over Wi‑Fi so **Claude Desktop** can use tools like `sprout_get_state`. Optional **device → server** HTTPS push and **Notion** journaling live on the bridge machine.
 
 
+## How it works (diagram)
+
+```mermaid
+flowchart LR
+  U[Claude Desktop] -->|MCP over stdio| B[Sprout Bridge<br/>Node.js]
+  B -->|HTTP + Bearer token| D[ESP32 Device API<br/>/api/v1/*]
+  D --> S[Sensors<br/>soil + BH1750 + DHT22]
+  D --> A[Actuators<br/>pump/relay + NeoPixel]
+  D -. optional periodic POST .-> O[Outbound Server]
+  B -. optional journal write .-> N[Notion API]
+```
+
+### Request flow
+
+```mermaid
+sequenceDiagram
+  participant C as Claude Desktop
+  participant M as MCP Bridge
+  participant E as ESP32 API
+  participant P as Pump Governor
+
+  C->>M: sprout_get_state / sprout_water / ...
+  M->>E: HTTP request + Authorization Bearer token
+  E->>P: apply safety checks (interval, pulse, limits)
+  P-->>E: allow/deny
+  E-->>M: JSON response
+  M-->>C: MCP tool result
+```
+
 ## Repo layout
 
 | Path | Role |

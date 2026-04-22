@@ -4,6 +4,19 @@ import { z } from "zod";
 
 import { deviceFetch, notionAppendParagraph, readDevicesFile, resolveDevice } from "./sproutClient.mjs";
 
+function asToolError(err) {
+  const message = err instanceof Error ? err.message : String(err);
+  return { isError: true, content: [{ type: "text", text: message }] };
+}
+
+async function safeTool(handler) {
+  try {
+    return await handler();
+  } catch (err) {
+    return asToolError(err);
+  }
+}
+
 /** @param {object} server MCP server from @modelcontextprotocol/sdk */
 export function registerSproutTools(server) {
   server.registerTool(
@@ -13,17 +26,18 @@ export function registerSproutTools(server) {
         "GET /api/v1/state from the Sprout-class device (live LAN JSON). Use this before claiming anything about sensors.",
       inputSchema: { device: z.string().optional() },
     },
-    async (args) => {
-      const dev = resolveDevice(args?.device);
-      const { res, text } = await deviceFetch(dev, "GET", "/api/v1/state");
-      if (!res.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: `HTTP ${res.status} from ${dev.baseUrl}: ${text}` }],
-        };
-      }
-      return { content: [{ type: "text", text }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const dev = resolveDevice(args?.device);
+        const { res, text } = await deviceFetch(dev, "GET", "/api/v1/state");
+        if (!res.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `HTTP ${res.status} from ${dev.baseUrl}: ${text}` }],
+          };
+        }
+        return { content: [{ type: "text", text }] };
+      })
   );
 
   server.registerTool(
@@ -32,17 +46,18 @@ export function registerSproutTools(server) {
       description: "GET /api/v1/health — uptime / heap / Wi-Fi RSSI.",
       inputSchema: { device: z.string().optional() },
     },
-    async (args) => {
-      const dev = resolveDevice(args?.device);
-      const { res, text } = await deviceFetch(dev, "GET", "/api/v1/health");
-      if (!res.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
-        };
-      }
-      return { content: [{ type: "text", text }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const dev = resolveDevice(args?.device);
+        const { res, text } = await deviceFetch(dev, "GET", "/api/v1/health");
+        if (!res.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
+          };
+        }
+        return { content: [{ type: "text", text }] };
+      })
   );
 
   server.registerTool(
@@ -54,19 +69,20 @@ export function registerSproutTools(server) {
         duration_ms: z.number().int().positive().max(5000).optional(),
       },
     },
-    async (args) => {
-      const dev = resolveDevice(args?.device);
-      const body = {};
-      if (args?.duration_ms != null) body.duration_ms = args.duration_ms;
-      const { res, text } = await deviceFetch(dev, "POST", "/api/v1/actuate/water", { json: body });
-      if (!res.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
-        };
-      }
-      return { content: [{ type: "text", text }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const dev = resolveDevice(args?.device);
+        const body = {};
+        if (args?.duration_ms != null) body.duration_ms = args.duration_ms;
+        const { res, text } = await deviceFetch(dev, "POST", "/api/v1/actuate/water", { json: body });
+        if (!res.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
+          };
+        }
+        return { content: [{ type: "text", text }] };
+      })
   );
 
   server.registerTool(
@@ -79,20 +95,21 @@ export function registerSproutTools(server) {
         device_id: z.string().optional(),
       },
     },
-    async (args) => {
-      const dev = resolveDevice(args?.device);
-      const body = {};
-      if (args?.soil_moisture_percent_min != null) body.soil_moisture_percent_min = args.soil_moisture_percent_min;
-      if (args?.device_id) body.device_id = args.device_id;
-      const { res, text } = await deviceFetch(dev, "POST", "/api/v1/config/thresholds", { json: body });
-      if (!res.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
-        };
-      }
-      return { content: [{ type: "text", text: res.status === 204 ? "{}" : text }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const dev = resolveDevice(args?.device);
+        const body = {};
+        if (args?.soil_moisture_percent_min != null) body.soil_moisture_percent_min = args.soil_moisture_percent_min;
+        if (args?.device_id) body.device_id = args.device_id;
+        const { res, text } = await deviceFetch(dev, "POST", "/api/v1/config/thresholds", { json: body });
+        if (!res.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
+          };
+        }
+        return { content: [{ type: "text", text: res.status === 204 ? "{}" : text }] };
+      })
   );
 
   server.registerTool(
@@ -105,19 +122,20 @@ export function registerSproutTools(server) {
         soil_adc_water: z.number().int(),
       },
     },
-    async (args) => {
-      const dev = resolveDevice(args?.device);
-      const { res, text } = await deviceFetch(dev, "POST", "/api/v1/config/calibration", {
-        json: { soil_adc_air: args.soil_adc_air, soil_adc_water: args.soil_adc_water },
-      });
-      if (!res.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
-        };
-      }
-      return { content: [{ type: "text", text: res.status === 204 ? "{}" : text }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const dev = resolveDevice(args?.device);
+        const { res, text } = await deviceFetch(dev, "POST", "/api/v1/config/calibration", {
+          json: { soil_adc_air: args.soil_adc_air, soil_adc_water: args.soil_adc_water },
+        });
+        if (!res.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
+          };
+        }
+        return { content: [{ type: "text", text: res.status === 204 ? "{}" : text }] };
+      })
   );
 
   server.registerTool(
@@ -130,19 +148,20 @@ export function registerSproutTools(server) {
         override_ms: z.number().int().positive().max(600000).optional(),
       },
     },
-    async (args) => {
-      const dev = resolveDevice(args?.device);
-      const body = { label: args.label };
-      if (args?.override_ms != null) body.override_ms = args.override_ms;
-      const { res, text } = await deviceFetch(dev, "POST", "/api/v1/actuate/mood", { json: body });
-      if (!res.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
-        };
-      }
-      return { content: [{ type: "text", text: res.status === 204 ? "{}" : text }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const dev = resolveDevice(args?.device);
+        const body = { label: args.label };
+        if (args?.override_ms != null) body.override_ms = args.override_ms;
+        const { res, text } = await deviceFetch(dev, "POST", "/api/v1/actuate/mood", { json: body });
+        if (!res.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
+          };
+        }
+        return { content: [{ type: "text", text: res.status === 204 ? "{}" : text }] };
+      })
   );
 
   server.registerTool(
@@ -154,17 +173,18 @@ export function registerSproutTools(server) {
         on: z.boolean(),
       },
     },
-    async (args) => {
-      const dev = resolveDevice(args?.device);
-      const { res, text } = await deviceFetch(dev, "POST", "/api/v1/actuate/lamp", { json: { on: args.on } });
-      if (!res.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
-        };
-      }
-      return { content: [{ type: "text", text }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const dev = resolveDevice(args?.device);
+        const { res, text } = await deviceFetch(dev, "POST", "/api/v1/actuate/lamp", { json: { on: args.on } });
+        if (!res.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `HTTP ${res.status}: ${text}` }],
+          };
+        }
+        return { content: [{ type: "text", text }] };
+      })
   );
 
   server.registerTool(
@@ -174,12 +194,13 @@ export function registerSproutTools(server) {
         "Append a paragraph block to a Notion page (NOTION_TOKEN + NOTION_PAGE_ID on this machine).",
       inputSchema: { entry: z.string().min(1).describe("Plain-text journal entry for today.") },
     },
-    async (args) => {
-      const pageId = process.env.NOTION_PAGE_ID;
-      if (!pageId) throw new Error("NOTION_PAGE_ID is not set");
-      const out = await notionAppendParagraph(pageId, args.entry);
-      return { content: [{ type: "text", text: out }] };
-    }
+    async (args) =>
+      safeTool(async () => {
+        const pageId = process.env.NOTION_PAGE_ID;
+        if (!pageId) throw new Error("NOTION_PAGE_ID is not set");
+        const out = await notionAppendParagraph(pageId, args.entry);
+        return { content: [{ type: "text", text: out }] };
+      })
   );
 
   server.registerResource(

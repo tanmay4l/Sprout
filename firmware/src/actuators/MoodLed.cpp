@@ -8,11 +8,15 @@ void MoodLed::begin(int pin, uint16_t count) {
   pixels_ = new Adafruit_NeoPixel(count, pin, NEO_GRB + NEO_KHZ800);
   pixels_->begin();
   pixels_->setBrightness(40);
+  rendered_once_ = false;
   render(MoodLabel::Happy);
-  pixels_->show();
 }
 
-void MoodLed::tick(uint32_t now_ms) { render(effectiveLabel(now_ms)); }
+void MoodLed::tick(uint32_t now_ms) {
+  const MoodLabel next = effectiveLabel(now_ms);
+  if (rendered_once_ && next == last_rendered_) return;
+  render(next);
+}
 
 void MoodLed::setAutoMood(MoodLabel m) { auto_mood_ = m; }
 
@@ -46,4 +50,6 @@ void MoodLed::render(MoodLabel m) {
   }
   for (int i = 0; i < pixels_->numPixels(); i++) pixels_->setPixelColor(i, c);
   pixels_->show();
+  last_rendered_ = m;
+  rendered_once_ = true;
 }

@@ -40,7 +40,7 @@
         "last_water_started_ms": { "type": ["integer", "null"] },
         "last_water_duration_ms": { "type": ["integer", "null"] },
         "last_water_reason": { "type": ["string", "null"] },
-        "water_events_today": { "type": "integer" },
+        "water_events_last_24h": { "type": "integer" },
         "governor": { "type": "object" }
       }
     },
